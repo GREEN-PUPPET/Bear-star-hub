@@ -10,13 +10,15 @@ if parent:FindFirstChild("StarGuiV1_Test") then
 	parent.StarGuiV1_Test:Destroy()
 end
 
--- ===================== CONFIG (unverified: WinPart) =====================
 local Config = {
-	WinPartName = "WinPart", -- UNVERIFIED, first match via recursive FindFirstChild
+	WinPartName = "WinPart",
 	TpOffsetStuds = 0.1,
 	TpLoopInterval = 0.1,
+	BearTeamName = "BEAR",
+	LobbyTeamName = "Lobby:waiting",
+	BringDelay = 0.6,
+	BringOffset = CFrame.new(0, 0, -1.5),
 }
--- ==========================================================================
 
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "StarGuiV1_Test"
@@ -268,7 +270,6 @@ for i, name in ipairs(tabNames) do
 	end)
 end
 
--- ===================== Innovation Tab Credits =====================
 local creditsCard = Instance.new("Frame")
 creditsCard.Name = "CreditsCard"
 creditsCard.LayoutOrder = 1
@@ -316,11 +317,7 @@ scriptCredit.TextSize = 15
 scriptCredit.TextXAlignment = Enum.TextXAlignment.Left
 scriptCredit.ZIndex = 7
 scriptCredit.Parent = creditsCard
--- =================================================================
 
-switchTab("Innovation")
-
--- ===================== AutoObby (Home tab) =====================
 local autoObbyEnabled = false
 local autoObbyConn = nil
 
@@ -375,7 +372,223 @@ makeToggleButton(pages["Home"], 1, "AutoObby", function(state)
 		setAfkMode(false)
 	end
 end)
--- =================================================================
+
+local playerEspEnabled = false
+local espEntries = {}
+local espConnections = {}
+
+local function boostBrightness(color)
+	local h, s, v = color:ToHSV()
+	return Color3.fromHSV(h, math.clamp(s * 0.85, 0, 1), math.max(v, 0.95))
+end
+
+local function getTeamColor(player)
+	if player.Team then
+		return boostBrightness(player.TeamColor.Color)
+	end
+	return Color3.fromRGB(255, 110, 255)
+end
+
+local function clearPlayerEsp(player)
+	local entry = espEntries[player]
+	if entry then
+		if entry.conns then
+			for _, conn in ipairs(entry.conns) do
+				conn:Disconnect()
+			end
+		end
+		if entry.highlight then
+			entry.highlight:Destroy()
+		end
+		if entry.billboard then
+			entry.billboard:Destroy()
+		end
+		espEntries[player] = nil
+	end
+end
+
+local function clearAllPlayerEsp()
+	for player in pairs(espEntries) do
+		clearPlayerEsp(player)
+	end
+	for _, conn in ipairs(espConnections) do
+		conn:Disconnect()
+	end
+	table.clear(espConnections)
+end
+
+local function updatePlayerEspVisual(player)
+	local entry = espEntries[player]
+	if not entry then return end
+
+	local color = getTeamColor(player)
+	if entry.highlight then
+		entry.highlight.FillColor = color
+		entry.highlight.OutlineColor = Color3.new(1, 1, 1)
+	end
+
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local hp = humanoid and math.max(0, math.floor(humanoid.Health + 0.5)) or 0
+	local maxHp = humanoid and math.max(1, math.floor(humanoid.MaxHealth + 0.5)) or 100
+
+	if entry.label then
+		entry.label.Text = string.format("%s | HP: %d/%d", player.DisplayName, hp, maxHp)
+		entry.label.TextColor3 = color
+	end
+end
+
+local function attachPlayerEsp(player, character)
+	if not playerEspEnabled or player == LocalPlayer then return end
+	clearPlayerEsp(player)
+
+	local adorneeHead = character:WaitForChild("Head", 5) or character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:WaitForChild("Humanoid", 5)
+	if not adorneeHead or not humanoid then return end
+
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "StarEspHighlight"
+	highlight.Adornee = character
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.FillTransparency = 0.25
+	highlight.OutlineTransparency = 0
+	highlight.Parent = parent
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "StarEspTag"
+	billboard.Adornee = adorneeHead
+	billboard.Size = UDim2.new(0, 200, 0, 42)
+	billboard.StudsOffset = Vector3.new(0, 2.6, 0)
+	billboard.AlwaysOnTop = true
+	billboard.Parent = parent
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, 0, 1, 0)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextStrokeTransparency = 0
+	label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	label.Parent = billboard
+
+	local entry = {
+		highlight = highlight,
+		billboard = billboard,
+		label = label,
+		conns = {},
+	}
+	espEntries[player] = entry
+
+	table.insert(entry.conns, humanoid.HealthChanged:Connect(function()
+		updatePlayerEspVisual(player)
+	end))
+	table.insert(entry.conns, player:GetPropertyChangedSignal("Team"):Connect(function()
+		updatePlayerEspVisual(player)
+	end))
+	table.insert(entry.conns, player:GetPropertyChangedSignal("TeamColor"):Connect(function()
+		updatePlayerEspVisual(player)
+	end))
+
+	updatePlayerEspVisual(player)
+end
+
+local function setupPlayerEspListeners(player)
+	if player == LocalPlayer then return end
+
+	if player.Character then
+		task.spawn(attachPlayerEsp, player, player.Character)
+	end
+
+	table.insert(espConnections, player.CharacterAdded:Connect(function(char)
+		task.spawn(attachPlayerEsp, player, char)
+	end))
+	table.insert(espConnections, player.CharacterRemoving:Connect(function()
+		clearPlayerEsp(player)
+	end))
+end
+
+local function setPlayerEspEnabled(enabled)
+	playerEspEnabled = enabled
+	clearAllPlayerEsp()
+
+	if not enabled then return end
+
+	for _, player in ipairs(Players:GetPlayers()) do
+		setupPlayerEspListeners(player)
+	end
+
+	table.insert(espConnections, Players.PlayerAdded:Connect(function(player)
+		setupPlayerEspListeners(player)
+	end))
+	table.insert(espConnections, Players.PlayerRemoving:Connect(function(player)
+		clearPlayerEsp(player)
+	end))
+end
+
+makeToggleButton(pages["Home"], 2, "Player Esp", function(state)
+	setPlayerEspEnabled(state)
+end)
+
+local bearBringEnabled = false
+local bearBringConn = nil
+
+local function isLocalBear()
+	return LocalPlayer.Team and LocalPlayer.Team.Name == Config.BearTeamName
+end
+
+local function isValidBringTarget(player)
+	if player == LocalPlayer then return false end
+	local character = player.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not hrp or not humanoid or humanoid.Health <= 0 then
+		return false
+	end
+	local teamName = player.Team and player.Team.Name or nil
+	if teamName == Config.BearTeamName or teamName == Config.LobbyTeamName then
+		return false
+	end
+	return true
+end
+
+local function bringTargetsToLocal()
+	local myChar = LocalPlayer.Character
+	local myHrp = myChar and myChar:FindFirstChild("HumanoidRootPart")
+	if not myHrp then return end
+
+	local targetCFrame = myHrp.CFrame * Config.BringOffset
+	for _, player in ipairs(Players:GetPlayers()) do
+		if isValidBringTarget(player) then
+			local hrp = player.Character:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				hrp.CFrame = targetCFrame
+				hrp.AssemblyLinearVelocity = Vector3.zero
+				hrp.AssemblyAngularVelocity = Vector3.zero
+			end
+		end
+	end
+end
+
+local function startBearBringLoop()
+	local lastBring = 0
+	bearBringConn = RunService.Heartbeat:Connect(function()
+		if not bearBringEnabled then return end
+		if not isLocalBear() then return end
+
+		local now = os.clock()
+		if now - lastBring < Config.BringDelay then return end
+		lastBring = now
+
+		bringTargetsToLocal()
+	end)
+end
+startBearBringLoop()
+
+makeToggleButton(pages["Bear"], 1, "Bring Players", function(state)
+	bearBringEnabled = state
+end)
+
+switchTab("Innovation")
 
 local StarRestoreBtn
 local function createStarButton()
@@ -422,6 +635,10 @@ CloseBtn.Activated:Connect(function()
 	if autoObbyConn then
 		autoObbyConn:Disconnect()
 	end
+	if bearBringConn then
+		bearBringConn:Disconnect()
+	end
+	clearAllPlayerEsp()
 	if StarRestoreBtn then
 		StarRestoreBtn:Destroy()
 	end
