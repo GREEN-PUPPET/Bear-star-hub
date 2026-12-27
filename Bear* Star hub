@@ -1,0 +1,429 @@
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local LocalPlayer = Players.LocalPlayer
+
+local parent = (gethui and gethui()) or game:GetService("CoreGui")
+if parent:FindFirstChild("StarGuiV1_Test") then
+	parent.StarGuiV1_Test:Destroy()
+end
+
+-- ===================== CONFIG (unverified: WinPart) =====================
+local Config = {
+	WinPartName = "WinPart", -- UNVERIFIED, first match via recursive FindFirstChild
+	TpOffsetStuds = 0.1,
+	TpLoopInterval = 0.1,
+}
+-- ==========================================================================
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "StarGuiV1_Test"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = parent
+
+local Assets = {
+	Background = "rbxassetid://95822154949352",
+	Logo       = "rbxassetid://109109055221346",
+	Minimize   = "rbxassetid://126238296259561",
+	Close      = "rbxassetid://76316993399543",
+	Tabs = {
+		Innovation = "rbxassetid://115786767557361",
+		Home       = "rbxassetid://87465227485418",
+		Bear       = "rbxassetid://124502439908679",
+		Survivor   = "rbxassetid://133714260767931",
+		Badges     = "rbxassetid://88390529175863",
+		Event      = "rbxassetid://108718270038441",
+	}
+}
+
+local function makeDraggable(target, handle)
+	local dragging, dragStart, startPos, moved
+	handle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			moved = false
+			dragStart = input.Position
+			startPos = target.Position
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			if delta.Magnitude > 6 then
+				moved = true
+			end
+			target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+	return function()
+		return moved
+	end
+end
+
+local Main = Instance.new("ImageLabel")
+Main.Name = "Main"
+Main.AnchorPoint = Vector2.new(0.5, 0.5)
+Main.Position = UDim2.new(0.5, 0, 0.53, 0)
+Main.Size = UDim2.new(0.88, 0, 0.86, 0)
+Main.BackgroundTransparency = 1
+Main.Image = Assets.Background
+Main.ScaleType = Enum.ScaleType.Stretch
+Main.Active = true
+Main.ZIndex = 1
+Main.Parent = ScreenGui
+
+local aspect = Instance.new("UIAspectRatioConstraint")
+aspect.AspectRatio = 620 / 380
+aspect.DominantAxis = Enum.DominantAxis.Width
+aspect.Parent = Main
+
+local TopBar = Instance.new("Frame")
+TopBar.Name = "TopBar"
+TopBar.Size = UDim2.new(1, 0, 0.21, 0)
+TopBar.BackgroundTransparency = 1
+TopBar.ZIndex = 3
+TopBar.Parent = Main
+
+local Logo = Instance.new("ImageLabel")
+Logo.Name = "Logo"
+Logo.Size = UDim2.new(0.34, 0, 1.6, 0)
+Logo.Position = UDim2.new(0.01, 0, -0.24, 0)
+Logo.BackgroundTransparency = 1
+Logo.Image = Assets.Logo
+Logo.ScaleType = Enum.ScaleType.Fit
+Logo.ZIndex = 7
+Logo.Parent = TopBar
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(0.45, 0, 0.45, 0)
+Title.Position = UDim2.new(0.33, 0, 0.12, 0)
+Title.BackgroundTransparency = 1
+Title.Font = Enum.Font.GothamBold
+Title.Text = "Star gui v1"
+Title.TextColor3 = Color3.fromRGB(255, 225, 235)
+Title.TextScaled = true
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.ZIndex = 4
+Title.Parent = TopBar
+
+local Subtitle = Instance.new("TextLabel")
+Subtitle.Size = UDim2.new(0.52, 0, 0.28, 0)
+Subtitle.Position = UDim2.new(0.335, 0, 0.56, 0)
+Subtitle.BackgroundTransparency = 1
+Subtitle.Font = Enum.Font.GothamSemibold
+Subtitle.Text = "The ultimate hub for the Bear* game!"
+Subtitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+Subtitle.TextScaled = true
+Subtitle.TextXAlignment = Enum.TextXAlignment.Left
+Subtitle.ZIndex = 4
+Subtitle.Parent = TopBar
+
+local MinBtn = Instance.new("ImageButton")
+MinBtn.AnchorPoint = Vector2.new(1, 0)
+MinBtn.Size = UDim2.new(0.072, 0, 0.62, 0)
+MinBtn.Position = UDim2.new(0.905, 0, 0.14, 0)
+MinBtn.BackgroundTransparency = 1
+MinBtn.Image = Assets.Minimize
+MinBtn.ScaleType = Enum.ScaleType.Fit
+MinBtn.ZIndex = 6
+MinBtn.Parent = TopBar
+
+local CloseBtn = Instance.new("ImageButton")
+CloseBtn.AnchorPoint = Vector2.new(1, 0)
+CloseBtn.Size = UDim2.new(0.072, 0, 0.62, 0)
+CloseBtn.Position = UDim2.new(0.985, 0, 0.14, 0)
+CloseBtn.BackgroundTransparency = 1
+CloseBtn.Image = Assets.Close
+CloseBtn.ScaleType = Enum.ScaleType.Fit
+CloseBtn.ZIndex = 6
+CloseBtn.Parent = TopBar
+
+makeDraggable(Main, TopBar)
+
+local Sidebar = Instance.new("Frame")
+Sidebar.Name = "Sidebar"
+Sidebar.Position = UDim2.new(0.015, 0, 0.245, 0)
+Sidebar.Size = UDim2.new(0.272, 0, 0.715, 0)
+Sidebar.BackgroundTransparency = 1
+Sidebar.ClipsDescendants = true
+Sidebar.ZIndex = 4
+Sidebar.Parent = Main
+
+local List = Instance.new("UIListLayout", Sidebar)
+List.Padding = UDim.new(0, 0)
+List.SortOrder = Enum.SortOrder.LayoutOrder
+
+local Content = Instance.new("Frame")
+Content.Name = "Content"
+Content.Position = UDim2.new(0.295, 0, 0.275, 0)
+Content.Size = UDim2.new(0.683, 0, 0.65, 0)
+Content.BackgroundTransparency = 1
+Content.ClipsDescendants = true
+Content.ZIndex = 4
+Content.Parent = Main
+
+local tabNames = {"Innovation", "Home", "Bear", "Survivor", "Badges", "Event"}
+local pages = {}
+local tabButtons = {}
+
+local function switchTab(name)
+	for tName, page in pairs(pages) do
+		page.Visible = (tName == name)
+	end
+	for tName, btn in pairs(tabButtons) do
+		btn.ImageColor3 = (tName == name) and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(190, 190, 190)
+	end
+end
+
+local function makeToggleButton(page, order, labelText, onChange)
+	local btn = Instance.new("TextButton")
+	btn.LayoutOrder = order
+	btn.Size = UDim2.new(1, -12, 0, 38)
+	btn.BackgroundColor3 = Color3.fromRGB(85, 25, 95)
+	btn.BackgroundTransparency = 0.2
+	btn.Font = Enum.Font.GothamSemibold
+	btn.Text = labelText .. " : OFF"
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.TextSize = 15
+	btn.ZIndex = 6
+	btn.Parent = page
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+
+	local state = false
+
+	local function applyVisual()
+		btn.Text = labelText .. (state and " : ON" or " : OFF")
+		btn.BackgroundColor3 = state and Color3.fromRGB(190, 40, 120) or Color3.fromRGB(85, 25, 95)
+	end
+
+	btn.Activated:Connect(function()
+		state = not state
+		applyVisual()
+		onChange(state)
+	end)
+
+	local api = {}
+	function api.setState(newState)
+		state = newState
+		applyVisual()
+	end
+
+	return btn, api
+end
+
+for i, name in ipairs(tabNames) do
+	local btn = Instance.new("ImageButton")
+	btn.Name = name .. "Tab"
+	btn.LayoutOrder = i
+	btn.Size = UDim2.new(1, 0, 1 / #tabNames, 0)
+	btn.BackgroundTransparency = 1
+	btn.Image = Assets.Tabs[name]
+	btn.ScaleType = Enum.ScaleType.Crop
+	btn.ZIndex = 6
+	btn.Parent = Sidebar
+
+	local page = Instance.new("ScrollingFrame")
+	page.Name = name .. "Page"
+	page.Size = UDim2.new(1, 0, 1, 0)
+	page.BackgroundTransparency = 1
+	page.ScrollBarThickness = 3
+	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	page.CanvasSize = UDim2.new(0, 0, 0, 0)
+	page.Visible = (i == 1)
+	page.ZIndex = 5
+	page.Parent = Content
+
+	local pList = Instance.new("UIListLayout", page)
+	pList.Padding = UDim.new(0, 7)
+	pList.SortOrder = Enum.SortOrder.LayoutOrder
+	pList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+	local pPad = Instance.new("UIPadding", page)
+	pPad.PaddingTop = UDim.new(0, 6)
+
+	local header = Instance.new("TextLabel", page)
+	header.LayoutOrder = 0
+	header.Size = UDim2.new(1, -12, 0, 26)
+	header.BackgroundTransparency = 1
+	header.Font = Enum.Font.GothamBold
+	header.Text = name
+	header.TextColor3 = Color3.fromRGB(255, 210, 240)
+	header.TextSize = 17
+	header.TextXAlignment = Enum.TextXAlignment.Left
+	header.ZIndex = 6
+
+	pages[name] = page
+	tabButtons[name] = btn
+
+	btn.Activated:Connect(function()
+		switchTab(name)
+	end)
+end
+
+-- ===================== Innovation Tab Credits =====================
+local creditsCard = Instance.new("Frame")
+creditsCard.Name = "CreditsCard"
+creditsCard.LayoutOrder = 1
+creditsCard.Size = UDim2.new(1, -12, 0, 82)
+creditsCard.BackgroundColor3 = Color3.fromRGB(55, 15, 75)
+creditsCard.BackgroundTransparency = 0.25
+creditsCard.ZIndex = 6
+creditsCard.Parent = pages["Innovation"]
+Instance.new("UICorner", creditsCard).CornerRadius = UDim.new(0, 6)
+
+local creditsStroke = Instance.new("UIStroke", creditsCard)
+creditsStroke.Color = Color3.fromRGB(210, 75, 165)
+creditsStroke.Thickness = 1.2
+
+local creditsPad = Instance.new("UIPadding", creditsCard)
+creditsPad.PaddingLeft = UDim.new(0, 12)
+creditsPad.PaddingRight = UDim.new(0, 12)
+creditsPad.PaddingTop = UDim.new(0, 10)
+creditsPad.PaddingBottom = UDim.new(0, 10)
+
+local creditsList = Instance.new("UIListLayout", creditsCard)
+creditsList.Padding = UDim.new(0, 6)
+creditsList.SortOrder = Enum.SortOrder.LayoutOrder
+
+local uiCredit = Instance.new("TextLabel")
+uiCredit.LayoutOrder = 1
+uiCredit.Size = UDim2.new(1, 0, 0, 26)
+uiCredit.BackgroundTransparency = 1
+uiCredit.Font = Enum.Font.GothamSemibold
+uiCredit.Text = "Ui made by isnowmeltingball_88711"
+uiCredit.TextColor3 = Color3.fromRGB(255, 235, 250)
+uiCredit.TextSize = 15
+uiCredit.TextXAlignment = Enum.TextXAlignment.Left
+uiCredit.ZIndex = 7
+uiCredit.Parent = creditsCard
+
+local scriptCredit = Instance.new("TextLabel")
+scriptCredit.LayoutOrder = 2
+scriptCredit.Size = UDim2.new(1, 0, 0, 26)
+scriptCredit.BackgroundTransparency = 1
+scriptCredit.Font = Enum.Font.GothamSemibold
+scriptCredit.Text = "Scripting by tayem282"
+scriptCredit.TextColor3 = Color3.fromRGB(255, 235, 250)
+scriptCredit.TextSize = 15
+scriptCredit.TextXAlignment = Enum.TextXAlignment.Left
+scriptCredit.ZIndex = 7
+scriptCredit.Parent = creditsCard
+-- =================================================================
+
+switchTab("Innovation")
+
+-- ===================== AutoObby (Home tab) =====================
+local autoObbyEnabled = false
+local autoObbyConn = nil
+
+local function setAfkMode(isActive)
+	local args = {
+		[1] = isActive
+	}
+	local events = ReplicatedStorage:FindFirstChild("Events")
+	local updateActive = events and events:FindFirstChild("Update_Active")
+	if updateActive and updateActive:IsA("RemoteEvent") then
+		updateActive:FireServer(unpack(args))
+	end
+end
+
+local function findWinPart()
+	return workspace:FindFirstChild(Config.WinPartName, true)
+end
+
+local function tpToWinPart()
+	local character = LocalPlayer.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart")
+	if not hrp then
+		return false
+	end
+
+	local winPart = findWinPart()
+	if not winPart or not winPart:IsA("BasePart") then
+		return false
+	end
+
+	hrp.CFrame = winPart.CFrame * CFrame.new(0, Config.TpOffsetStuds, 0)
+	return true
+end
+
+local function autoObbyLoop()
+	local lastAttempt = 0
+	autoObbyConn = RunService.Heartbeat:Connect(function()
+		if not autoObbyEnabled then return end
+
+		local now = os.clock()
+		if now - lastAttempt < Config.TpLoopInterval then return end
+		lastAttempt = now
+
+		tpToWinPart()
+	end)
+end
+autoObbyLoop()
+
+makeToggleButton(pages["Home"], 1, "AutoObby", function(state)
+	autoObbyEnabled = state
+	if state then
+		setAfkMode(false)
+	end
+end)
+-- =================================================================
+
+local StarRestoreBtn
+local function createStarButton()
+	if StarRestoreBtn then
+		StarRestoreBtn:Destroy()
+	end
+
+	local btn = Instance.new("TextButton")
+	btn.Name = "StarRestoreBtn"
+	btn.AnchorPoint = Vector2.new(0.5, 0.5)
+	btn.Position = UDim2.new(0.5, 0, 0.14, 0)
+	btn.Size = UDim2.new(0, 54, 0, 54)
+	btn.BackgroundColor3 = Color3.fromRGB(48, 12, 82)
+	btn.Font = Enum.Font.GothamBold
+	btn.Text = "★"
+	btn.TextColor3 = Color3.fromRGB(245, 195, 255)
+	btn.TextSize = 30
+	btn.ZIndex = 20
+	btn.Parent = ScreenGui
+
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(1, 0)
+	local stroke = Instance.new("UIStroke", btn)
+	stroke.Color = Color3.fromRGB(185, 75, 255)
+	stroke.Thickness = 2
+
+	local wasDragged = makeDraggable(btn, btn)
+
+	btn.Activated:Connect(function()
+		if wasDragged() then return end
+		Main.Visible = true
+		btn:Destroy()
+		StarRestoreBtn = nil
+	end)
+
+	StarRestoreBtn = btn
+end
+
+MinBtn.Activated:Connect(function()
+	Main.Visible = false
+	createStarButton()
+end)
+
+CloseBtn.Activated:Connect(function()
+	if autoObbyConn then
+		autoObbyConn:Disconnect()
+	end
+	if StarRestoreBtn then
+		StarRestoreBtn:Destroy()
+	end
+	ScreenGui:Destroy()
+end)
